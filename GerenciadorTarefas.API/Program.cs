@@ -1,4 +1,5 @@
 using System.Data;
+using System.Text.Json.Serialization;
 using Application.Validators;
 using FluentValidation;
 using GerenciadorTarefas.API.Config;
@@ -16,7 +17,12 @@ builder.Services.AddScoped<IDbConnection>(provider =>
     return new SqlConnection(connectionString);
 });
 
-builder.Services.AddControllers();
+builder.Services.AddControllers()
+    .AddJsonOptions(options =>
+    {
+        options.JsonSerializerOptions.Converters.Add(new JsonStringEnumConverter());
+    });
+
 // Learn more about configuring Swagger/OpenAPI at https://aka.ms/aspnetcore/swashbuckle
 builder.Services.AddEndpointsApiExplorer();
 builder.Services.AddSwaggerGen();

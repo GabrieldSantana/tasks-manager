@@ -1,4 +1,5 @@
 ﻿using System.Data;
+using System.Text;
 using Dapper;
 using Domain.Common;
 using Domain.Models;
@@ -52,21 +53,52 @@ public class TaskRepository : ITaskRepository
 
     public async Task<PaginatedResult<TaskModel>> GetTasksAsync(TaskFilterModel filter)
     {
-        string sql = @"SELECT ID, NAME, DESCRIPTION, PRIORITY, LIMITDATE, STATUS 
-                        FROM TASK
-                       ORDER BY NAME
-                       OFFSET @OFFSET ROWS
-                       FETCH NEXT @PAGESIZE ROWS ONLY";
-          
+        var orderBy = filter.SortBy switch
+        {
+            "Priority" => "PRIORITY",
+            "Status" => "STATUS",
+            "LimitDate" => "LIMITDATE",
+            _ => "NAME"
+        };
+
+        var where = new StringBuilder();
+
+        where.Append("WHERE 1 = 1 ");
+
+        if (!string.IsNullOrWhiteSpace(filter.Name))
+            where.Append(" AND NAME LIKE @NAME");
+
+        if (filter.Priority.HasValue)
+            where.Append(" AND PRIORITY = @PRIORITY");
+
+        if (filter.Status.HasValue)
+            where.Append(" AND STATUS = @STATUS");
+
+        if (filter.LimitDate.HasValue)
+            where.Append(" AND LIMITDATE = @LIMITDATE");
+
+        var sql = $"""
+            SELECT ID, NAME, DESCRIPTION, PRIORITY, LIMITDATE, STATUS
+            FROM TASK
+            {where}
+            ORDER BY {orderBy} {(filter.Descending ? "DESC" : "ASC")}
+            OFFSET @OFFSET ROWS
+            FETCH NEXT @PAGESIZE ROWS ONLY
+            """;
+
         var sqlParams = new
         {
+            NAME = $"%{filter.Name}%",
+            PRIORITY = filter.Priority,
+            STATUS = filter.Status,
+            LIMITDATE = filter.LimitDate,
             OFFSET = (filter.PageNumber - 1) * filter.PageSize,
             PAGESIZE = filter.PageSize
         };
 
-        var tasks = await _connection.QueryAsync<TaskModel>(sql, sqlParams);
+        var tasks = await _connection.QueryAsync<TaskModel>(sql.ToString(), sqlParams);
 
-        var totalTasks = await _connection.ExecuteScalarAsync<int>("SELECT COUNT(*) FROM TASK");
+        var totalTasks = await _connection.ExecuteScalarAsync<int>($"SELECT COUNT(*) FROM TASK {where}", sqlParams);
 
         return new PaginatedResult<TaskModel>
         {

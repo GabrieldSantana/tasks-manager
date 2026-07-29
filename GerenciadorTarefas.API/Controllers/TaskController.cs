@@ -60,7 +60,6 @@ public class TaskController : ControllerBase
             nameof(GetTaskByIdAsync),
             new { id = task.Id },
             task);
-
     }
 
     /// <summary>
