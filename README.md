@@ -17,6 +17,8 @@ Server](https://img.shields.io/static/v1?label=Database&message=SQL%20Server&col
 -   Technologies Used
 -   How to Run
 -   API Endpoints
+-   Query PArameters
+-   Example Response
 -   Database
 -   Future Improvements
 -   License
@@ -32,7 +34,7 @@ The project follows a layered architecture, separating responsibilities
 into **Application**, **Domain**, **Infrastructure**, and **API**
 layers. It applies modern development practices such as Dependency
 Injection, Request/Response DTOs, FluentValidation, Dapper, centralized
-exception handling, and UUID Version 7 identifiers.
+exception handling, built-in logging with ILogger, pagination, filtering and UUID Version 7 identifiers.
 
 The main goal of this project is to serve as a study and portfolio
 application demonstrating clean architecture principles and good
@@ -44,13 +46,17 @@ practices commonly adopted in .NET applications.
 
 -   CRUD operations for tasks
 -   Layered architecture
--   Dapper for data access
 -   SQL Server database
+-   Dapper for data access
 -   UUID Version 7 identifiers
 -   Request and Response DTOs
 -   Object mapping with Mapster
 -   Validation with FluentValidation
 -   Global Exception Middleware
+-   Built-in logging with ILogger
+-   Pagination
+-   Dynamic filtering
+-   Dynamic sorting
 -   Dependency Injection
 -   Swagger documentation
 
@@ -68,6 +74,7 @@ Controller
 Service
     │
     ├── FluentValidation
+    ├── Logging
     │
     ▼
 Repository
@@ -90,9 +97,11 @@ Application
 │   └── Responses
 ├── Interfaces
 ├── Services
+│   └── Global
 └── Validators
 
 Domain
+├── Common
 ├── Enums
 └── Models
 
@@ -147,13 +156,59 @@ https://localhost:{PORT}/swagger
 
 # API Endpoints
 
-| Method | Path             | Description           |
-| ------ | ---------------- | --------------------- |
-| GET    | `/api/task`      | Retrieve all tasks    |
-| GET    | `/api/task/{id}` | Retrieve a task by ID |
-| POST   | `/api/task`      | Create a new task     |
-| PUT    | `/api/task`      | Update a task         |
-| DELETE | `/api/task/{id}` | Delete a task         |
+| Method | Path             | Description                 |
+| ------ | ---------------- | --------------------------- |
+| GET    | `/api/task`      | Retrieve paginated tasks    |
+| GET    | `/api/task/{id}` | Retrieve a task by ID       |
+| POST   | `/api/task`      | Create a new task           |
+| PUT    | `/api/task`      | Update a task               |
+| DELETE | `/api/task/{id}` | Delete a task               |
+
+------------------------------------------------------------------------
+
+# Query Parameters
+
+The `GET /api/task` endpoint supports pagination, filtering and sorting.
+
+| Parameter | Description |
+| ---------- | ----------- |
+| pageNumber | Current page number |
+| pageSize | Number of items per page |
+| name | Filter by task name |
+| priority | Filter by priority |
+| status | Filter by status |
+| limitDate | Filter by limit date |
+| sortBy | Field used for sorting |
+| descending | Sort in descending order |
+
+Example:
+
+```text
+GET /api/task?pageNumber=1&pageSize=10&status=Waiting&priority=High&sortBy=LimitDate&descending=true
+```
+
+------------------------------------------------------------------------
+
+# Example Response
+
+```json
+{
+  "pageNumber": 1,
+  "pageSize": 10,
+  "totalItems": 52,
+  "totalPages": 6,
+  "items": [
+    {
+      "id": "019f8624-26b4-777d-b6d8-8404e1e09dcc",
+      "name": "Study .NET",
+      "description": "Complete FluentValidation module",
+      "priority": "High",
+      "limitDate": "2026-08-21T19:25:19Z",
+      "status": "Waiting"
+    }
+  ]
+}
+```
 
 ------------------------------------------------------------------------
 
@@ -184,11 +239,10 @@ DataBase/SCRIPT CREATE TASKS_MANAGER.sql
 Planned improvements:
 
 -   JWT Authentication
--   Pagination and filtering
--   Logging with Serilog
 -   Docker support
 -   Unit Tests
 -   Integration Tests
+-   CI/CD Pipeline
 
 ------------------------------------------------------------------------
 
