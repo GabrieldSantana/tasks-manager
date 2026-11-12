@@ -7,7 +7,8 @@ public class UpdateTaskValidator : TaskValidatorBase<UpdateTaskRequest>
     public UpdateTaskValidator()
     {
         RuleFor(x => x.Id)
-            .NotEmpty();
+            .NotEmpty()
+            .WithMessage("Task ID cannot be empty.");
 
         ValidateName(x => x.Name);
         ValidateDescription(x => x.Description);

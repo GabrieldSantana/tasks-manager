@@ -15,6 +15,8 @@ Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "EndPoint", "EndPoint", "{91
 EndProject
 Project("{2150E333-8FDC-42A3-9474-1A3956D46DE8}") = "Library", "Library", "{617A3661-8A82-4E2F-9969-00D04C3C6BB2}"
 EndProject
+Project("{FAE04EC0-301F-11D3-BF4B-00C04F79EFBC}") = "TasksManager.Tests", "..\TasksManager.Tests\TasksManager.Tests.csproj", "{7D7F246F-96A3-4BAE-9368-8CA583E283F4}"
+EndProject
 Global
 	GlobalSection(SolutionConfigurationPlatforms) = preSolution
 		Debug|Any CPU = Debug|Any CPU
@@ -37,6 +39,10 @@ Global
 		{D2E33FC2-BA19-4AC6-B678-3DD34E9757AF}.Debug|Any CPU.Build.0 = Debug|Any CPU
 		{D2E33FC2-BA19-4AC6-B678-3DD34E9757AF}.Release|Any CPU.ActiveCfg = Release|Any CPU
 		{D2E33FC2-BA19-4AC6-B678-3DD34E9757AF}.Release|Any CPU.Build.0 = Release|Any CPU
+		{7D7F246F-96A3-4BAE-9368-8CA583E283F4}.Debug|Any CPU.ActiveCfg = Debug|Any CPU
+		{7D7F246F-96A3-4BAE-9368-8CA583E283F4}.Debug|Any CPU.Build.0 = Debug|Any CPU
+		{7D7F246F-96A3-4BAE-9368-8CA583E283F4}.Release|Any CPU.ActiveCfg = Release|Any CPU
+		{7D7F246F-96A3-4BAE-9368-8CA583E283F4}.Release|Any CPU.Build.0 = Release|Any CPU
 	EndGlobalSection
 	GlobalSection(SolutionProperties) = preSolution
 		HideSolutionNode = FALSE
@@ -46,5 +52,9 @@ Global
 		{1BF1F433-26B0-4313-A434-F26B6658606F} = {617A3661-8A82-4E2F-9969-00D04C3C6BB2}
 		{C2E1CB2E-A463-4680-A9AF-A0DAF564A54B} = {617A3661-8A82-4E2F-9969-00D04C3C6BB2}
 		{D2E33FC2-BA19-4AC6-B678-3DD34E9757AF} = {617A3661-8A82-4E2F-9969-00D04C3C6BB2}
+		{7D7F246F-96A3-4BAE-9368-8CA583E283F4} = {617A3661-8A82-4E2F-9969-00D04C3C6BB2}
+	EndGlobalSection
+	GlobalSection(ExtensibilityGlobals) = postSolution
+		SolutionGuid = {934227BC-8473-462C-BC26-FB23051FB533}
 	EndGlobalSection
 EndGlobal
