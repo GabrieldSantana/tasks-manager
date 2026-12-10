@@ -30,7 +30,7 @@ public class CreateTaskValidatorTests
     }
 
     [Fact]
-    public void Validate_NameMaximumLength_ShouldNotHaveValidationErrror()
+    public void Validate_NameMaximumLength_ShouldNotHaveValidationError()
     {
         var request = new CreateTaskRequest
         {
@@ -43,7 +43,7 @@ public class CreateTaskValidatorTests
     }
 
     [Fact]
-    public void Validate_NameExceedsMaximumLength_ShouldHaveValidationErrror()
+    public void Validate_NameExceedsMaximumLength_ShouldHaveValidationError()
     {
         var request = new CreateTaskRequest
         {
