@@ -51,14 +51,17 @@ public class TaskServiceTests
             LimitDate = DateTime.UtcNow.AddDays(7)
         };
 
+        TaskModel? createdTask = null;
+
         // Configure the validator to always return a successful validation result
         _createValidatorMock
             .Setup(v => v.ValidateAsync(It.IsAny<CreateTaskRequest>(), It.IsAny<CancellationToken>()))
             .ReturnsAsync(new ValidationResult());
 
-        // Configure the repository to complete sucessfully when creating a task
+        // Configure the repository to complete successfully when creating a task
         _repositoryMock
             .Setup(r => r.CreateTaskAsync(It.IsAny<TaskModel>()))
+            .Callback<TaskModel>(task => createdTask = task) // Capture the created task
             .Returns(Task.CompletedTask);
 
         // Act
@@ -72,6 +75,8 @@ public class TaskServiceTests
         Assert.Equal(request.Status.ToString(), result.Status);
         Assert.Equal(request.LimitDate, result.LimitDate);
         Assert.NotEqual(Guid.Empty, result.Id);
+        Assert.NotNull(createdTask);
+        Assert.Equal(result.Id, createdTask.Id); // Verify that the created task has the same Id as the result
 
         // Verify that the repository was called with the expected TaskModel
         _repositoryMock.Verify(r =>
@@ -80,12 +85,14 @@ public class TaskServiceTests
                 t.Description == request.Description &&
                 t.Priority == request.Priority &&
                 t.Status == request.Status &&
-                t.LimitDate == request.LimitDate)),
+                t.LimitDate == request.LimitDate &&
+                t.Id != Guid.Empty)),
             Times.Once);
 
         // Verify that the validator was called with the expected CreateTaskRequest
         _createValidatorMock.Verify(v =>
-                v.ValidateAsync(It.IsAny<CreateTaskRequest>(), It.IsAny<CancellationToken>()),
+                v.ValidateAsync(It.Is<CreateTaskRequest>(r => r.Name == request.Name), 
+                It.IsAny<CancellationToken>()),
             Times.Once);
     }
 
@@ -136,7 +143,7 @@ public class TaskServiceTests
         // Arrange
         var id = Guid.CreateVersion7();
 
-        var Task = new TaskModel
+        var task = new TaskModel
         {
             Id = id,
             Name = "Test Task",
@@ -147,7 +154,7 @@ public class TaskServiceTests
         };
 
         _repositoryMock.Setup(r => r.GetTaskByIdAsync(id))
-            .ReturnsAsync(Task);
+            .ReturnsAsync(task);
 
         // Act
         var result = await _service.GetTaskByIdAsync(id);
@@ -155,14 +162,14 @@ public class TaskServiceTests
         // Assert
         Assert.NotNull(result);
 
-        Assert.Equal(Task.Id, result.Id);
-        Assert.Equal(Task.Name, result.Name);
-        Assert.Equal(Task.Description, result.Description);
+        Assert.Equal(task.Id, result.Id);
+        Assert.Equal(task.Name, result.Name);
+        Assert.Equal(task.Description, result.Description);
 
-        Assert.Equal(Task.Priority.ToString(), result.Priority);
-        Assert.Equal(Task.Status.ToString(), result.Status);
+        Assert.Equal(task.Priority.ToString(), result.Priority);
+        Assert.Equal(task.Status.ToString(), result.Status);
 
-        Assert.Equal(Task.LimitDate, result.LimitDate);
+        Assert.Equal(task.LimitDate, result.LimitDate);
 
         // Verify that the repository was called once with the expected id
         _repositoryMock.Verify(r => r.GetTaskByIdAsync(id), Times.Once);
@@ -182,7 +189,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task GetTaskById_TaskNotFound_ThrowsKeyNotFoundException()
+    public async Task GetTaskByIdAsync_TaskNotFound_ThrowsKeyNotFoundException()
     {
         // Arrange
 
@@ -240,6 +247,16 @@ public class TaskServiceTests
 
         // Assert
 
+        _updateValidatorMock.Verify(v =>
+            v.ValidateAsync(
+                It.Is<UpdateTaskRequest>(r => r.Id == request.Id),
+                It.IsAny<CancellationToken>()),
+            Times.Once);
+
+        _repositoryMock.Verify(r => 
+            r.GetTaskByIdAsync(request.Id),
+            Times.Once);
+
         _repositoryMock.Verify(r =>
             r.UpdateTaskAsync(It.Is<TaskModel>(t =>
                 t.Id == request.Id &&
@@ -252,7 +269,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task UpdateTaskAsync_InvalidRequest_ThrowValidationException()
+    public async Task UpdateTaskAsync_InvalidRequest_ThrowsValidationException()
     {
         // Arrange
 
@@ -294,7 +311,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task UpdateTaskAsync_EmptyGuid_ThrowValidationException()
+    public async Task UpdateTaskAsync_EmptyGuid_ThrowsValidationException()
     {
         // Arrange
         var request = new UpdateTaskRequest
@@ -321,15 +338,18 @@ public class TaskServiceTests
         // Act & Assert
         await Assert.ThrowsAsync<ValidationException>(() => _service.UpdateTaskAsync(request));
 
-        // Verify that the repository was never called
+        // Verify that the repository was never called and the validator was executed once
         _repositoryMock.Verify(r => r.GetTaskByIdAsync(It.IsAny<Guid>()), Times.Never);
         _repositoryMock.Verify(r => r.UpdateTaskAsync(It.IsAny<TaskModel>()), Times.Never);
+
+        _updateValidatorMock.Verify(v => 
+            v.ValidateAsync(It.IsAny<UpdateTaskRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
     public async Task UpdateTaskAsync_TaskNotFound_ThrowsKeyNotFoundException()
     {
-        // Arrrange
+        // Arrange
 
         var request = new UpdateTaskRequest
         {
@@ -362,7 +382,7 @@ public class TaskServiceTests
     }
 
     [Fact]
-    public async Task DeleteTaskAsync_ExixtingTask_DeletesTask()
+    public async Task DeleteTaskAsync_ExistingTask_DeletesTask()
     {
         // Arrange 
         var id = Guid.CreateVersion7();
@@ -377,7 +397,7 @@ public class TaskServiceTests
             LimitDate = DateTime.UtcNow.AddDays(5)
         };
 
-        _repositoryMock.Setup (r => r.GetTaskByIdAsync(id))
+        _repositoryMock.Setup(r => r.GetTaskByIdAsync(id))
             .ReturnsAsync(task);
 
         _repositoryMock.Setup(r => r.DeleteTaskAsync(id))
@@ -419,7 +439,7 @@ public class TaskServiceTests
         // Act & Assert
         await Assert.ThrowsAsync<KeyNotFoundException>(() => _service.DeleteTaskAsync(id));
 
-        // Verify that the repository was never called
+        // Verify that the repository was queried once and the task was never deleted
         _repositoryMock.Verify(r => r.GetTaskByIdAsync(id), Times.Once);
 
         _repositoryMock.Verify(r => r.DeleteTaskAsync(It.IsAny<Guid>()), Times.Never);
@@ -429,10 +449,18 @@ public class TaskServiceTests
     public async Task GetTasksAsync_ValidRequest_ReturnsPaginatedResult()
     {
         // Arrange
+        var limitDate = DateTime.UtcNow.AddDays(7);
+
         var request = new TaskFilterRequest
         {
             PageNumber = 1,
-            PageSize = 10
+            PageSize = 10,
+            Name = "Estudar .NET",
+            Priority = PriorityEnum.High,
+            Status = StatusEnum.Completed,
+            LimitDate = limitDate,
+            SortBy = "LimitDate",
+            Descending = true
         };
 
         var tasks = new List<TaskModel>
@@ -471,9 +499,25 @@ public class TaskServiceTests
             });
 
         // Act
-        var result = await _service.GetTasksAsync(request); 
+        var result = await _service.GetTasksAsync(request);
+
 
         // Assert
+
+        // Verify that the repository was called once
+        _repositoryMock.Verify(r =>
+            r.GetTasksAsync(
+                It.Is<TaskFilterModel>(filter =>
+                    filter.PageNumber == request.PageNumber &&
+                    filter.PageSize == request.PageSize &&
+                    filter.Name == request.Name &&
+                    filter.Priority == request.Priority &&
+                    filter.Status == request.Status &&
+                    filter.LimitDate == request.LimitDate &&
+                    filter.SortBy == request.SortBy &&
+                    filter.Descending == request.Descending)),
+            Times.Once);
+
         Assert.NotNull(result);
         Assert.Equal(1, result.PageNumber);
         Assert.Equal(10, result.PageSize);
@@ -484,12 +528,12 @@ public class TaskServiceTests
         Assert.Contains(result.Items, t => t.Name == "Task 1");
         Assert.Contains(result.Items, t => t.Name == "Task 2");
 
-        // Verify that the repository was called once
-        _repositoryMock.Verify(r => r.GetTasksAsync(It.IsAny<TaskFilterModel>()), Times.Once);
+        // Verify that the validator was called once
+        _filterValidatorMock.Verify(v => v.ValidateAsync(It.IsAny<TaskFilterRequest>(), It.IsAny<CancellationToken>()), Times.Once);
     }
 
     [Fact]
-    public async Task GetTasksAsync_InvalidRequest_throwsValidationException()
+    public async Task GetTasksAsync_InvalidRequest_ThrowsValidationException()
     {
         // Arrange
         var request = new TaskFilterRequest
@@ -508,9 +552,9 @@ public class TaskServiceTests
             .ReturnsAsync(new ValidationResult(failures));
 
         // Act & Assert
-        await Assert.ThrowsAsync <ValidationException>(() => _service.GetTasksAsync(request));
+        await Assert.ThrowsAsync<ValidationException>(() => _service.GetTasksAsync(request));
 
-        // Verify
+        // Verify that the validator was called once and the repository was never called
         _filterValidatorMock.Verify(v => v.ValidateAsync(It.IsAny<TaskFilterRequest>(), It.IsAny<CancellationToken>()), Times.Once);
 
         _repositoryMock.Verify(r => r.GetTasksAsync(It.IsAny<TaskFilterModel>()), Times.Never);
