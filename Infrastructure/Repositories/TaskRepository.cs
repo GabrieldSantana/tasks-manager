@@ -1,9 +1,9 @@
-﻿using System.Data;
-using System.Text;
-using Dapper;
+﻿using Dapper;
 using Domain.Common;
 using Domain.Models;
 using Infrastructure.Interfaces;
+using System.Data;
+using System.Text;
 
 namespace Infrastructure.Repositories;
 public class TaskRepository : ITaskRepository
@@ -25,9 +25,9 @@ public class TaskRepository : ITaskRepository
             ID = task.Id,
             NAME = task.Name,
             DESCRIPTION = task.Description,
-            PRIORITY = task.Priority,
+            PRIORITY = task.Priority.ToString(),
             LIMITDATE = task.LimitDate,
-            STATUS = task.Status
+            STATUS = task.Status.ToString()
         };
 
         int result = await _connection.ExecuteAsync(sql, sqlParams);
@@ -89,8 +89,8 @@ public class TaskRepository : ITaskRepository
         var sqlParams = new
         {
             NAME = $"%{filter.Name}%",
-            PRIORITY = filter.Priority,
-            STATUS = filter.Status,
+            PRIORITY = filter.Priority?.ToString(),
+            STATUS = filter.Status?.ToString(),
             LIMITDATE = filter.LimitDate,
             OFFSET = (filter.PageNumber - 1) * filter.PageSize,
             PAGESIZE = filter.PageSize
@@ -124,9 +124,9 @@ public class TaskRepository : ITaskRepository
         {
             NAME = task.Name,
             DESCRIPTION = task.Description,
-            PRIORITY = task.Priority,
+            PRIORITY = task.Priority.ToString(),
             LIMITDATE = task.LimitDate,
-            STATUS = task.Status,
+            STATUS = task.Status.ToString(),
             ID = task.Id
         };
 
