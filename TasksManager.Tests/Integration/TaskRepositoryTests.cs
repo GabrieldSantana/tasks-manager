@@ -73,9 +73,9 @@ public class TaskRepositoryTests
             task.Status = StatusEnum.InProgress;
 
             await repository.UpdateTaskAsync(task);
-            
+
             var result = await repository.GetTaskByIdAsync(task.Id);
-            
+
             Assert.NotNull(result);
             Assert.Equal(task.Id, result.Id);
             Assert.Equal(task.Name, result.Name);
@@ -116,4 +116,439 @@ public class TaskRepositoryTests
         Assert.Null(result);
     }
 
+    [Fact]
+    public async Task GetTasksAsync_SHouldReturnPaginatedTasks()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Task 1 {identifier}",
+                Description = "First task.",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Task 2 {identifier}",
+                Description = "Second task.",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(14),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"Task 3 {identifier}",
+                Description = "Third task.",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(21),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                PageNumber = 1,
+                PageSize = 2,
+                SortBy = "Name",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            Assert.Equal(2, result.Items.Count);
+            Assert.Equal(3, result.TotalItems);
+            Assert.Equal(1, result.PageNumber);
+            Assert.Equal(2, result.PageSize);
+            Assert.Equal(2, result.TotalPages);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+            {
+                await repository.DeleteTaskAsync(task.Id);
+            }
+        }
+    }
+
+
+    [Fact]
+    public async Task GetTasksASync_ShouldFIlterTasksByPriority()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier} - Task A",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(5),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task B",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(6),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task C",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                Priority = PriorityEnum.High,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Name",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            Assert.Single(result.Items);
+            Assert.Equal(1, result.TotalItems);
+            Assert.All(
+                result.Items,
+                task => Assert.Equal(PriorityEnum.High, task.Priority)
+            );
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldFilterTasksByStatus()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task A",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(5),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task B",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(6),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task C",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                Status = StatusEnum.InProgress,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Name",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            Assert.Single(result.Items);
+            Assert.Equal(1, result.TotalItems);
+            Assert.All(
+                result.Items,
+                task => Assert.Equal(StatusEnum.InProgress, task.Status)
+            );
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldFilterTasksByLimitDate()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+        var limitDate = new DateTime(2027, 1, 15, 12, 0, 0, DateTimeKind.Utc);
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task A",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = limitDate,
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task B",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = limitDate.AddDays(1),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task C",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = limitDate.AddDays(2),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                LimitDate = limitDate,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Name",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            Assert.Single(result.Items);
+            Assert.Equal(1, result.TotalItems);
+            Assert.Equal(tasks[0].Id, result.Items[0].Id);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldSortTasksByNameAscending()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Charlie",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(5),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Alpha",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(6),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Bravo",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Name",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            var expectedNames = tasks
+                .Select(task => task.Name)
+                .OrderBy(name => name)
+                .ToList();
+
+            var actualNames = result.Items
+                .Select(task => task.Name)
+                .ToList();
+
+            Assert.Equal(expectedNames, actualNames);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldSortTasksByNameDescending()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Charlie",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(5),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Alpha",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(6),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Bravo",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Name",
+                Descending = true
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            var expectedNames = tasks
+                .Select(task => task.Name)
+                .OrderByDescending(name => name)
+                .ToList();
+
+            var actualNames = result.Items
+                .Select(task => task.Name)
+                .ToList();
+
+            Assert.Equal(expectedNames, actualNames);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
 }
