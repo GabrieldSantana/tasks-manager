@@ -551,4 +551,79 @@ public class TaskRepositoryTests
                 await repository.DeleteTaskAsync(task.Id);
         }
     }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldSortTasksByPriorityAscending()
+    {
+        await using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var identifier = Guid.NewGuid().ToString("N");
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task A",
+                Description = "Integration test",
+                Priority = PriorityEnum.High,
+                LimitDate = DateTime.UtcNow.AddDays(5),
+                Status = StatusEnum.Waiting
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task B",
+                Description = "Integration test",
+                Priority = PriorityEnum.Medium,
+                LimitDate = DateTime.UtcNow.AddDays(6),
+                Status = StatusEnum.InProgress
+            },
+            new()
+            {
+                Id = Guid.NewGuid(),
+                Name = $"{identifier}-Task C",
+                Description = "Integration test",
+                Priority = PriorityEnum.Low,
+                LimitDate = DateTime.UtcNow.AddDays(7),
+                Status = StatusEnum.Completed
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Name = identifier,
+                PageNumber = 1,
+                PageSize = 10,
+                SortBy = "Priority",
+                Descending = false
+            };
+
+            var result = await repository.GetTasksAsync(filter);
+
+            var expectedPriorities = new[]
+            {
+                PriorityEnum.High, PriorityEnum.Medium, PriorityEnum.Low
+            };
+
+            var actualPriorities = result.Items
+                .Select(task => task.Priority)
+                .ToArray();
+
+            Assert.Equal(expectedPriorities, actualPriorities);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
 }
