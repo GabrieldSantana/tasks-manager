@@ -56,7 +56,7 @@ public class TaskRepository : ITaskRepository
         var orderBy = filter.SortBy switch
         {
             "Priority" => "CASE PRIORITY WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 END",
-            "Status" => "STATUS",
+            "Status" => "CASE STATUS WHEN 'PastDue' THEN 1  WHEN 'Waiting' THEN 2 WHEN 'InProgress' THEN 3 WHEN 'Completed' THEN 4 END",
             "LimitDate" => "LIMITDATE",
             _ => "NAME"
         };
