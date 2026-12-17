@@ -81,7 +81,7 @@ public class TaskRepository : ITaskRepository
             SELECT ID, NAME, DESCRIPTION, PRIORITY, LIMITDATE, STATUS
             FROM TASK
             {where}
-            ORDER BY {orderBy} {(filter.Descending ? "DESC" : "ASC")}
+            ORDER BY {orderBy} {(filter.Descending ? "DESC" : "ASC")}, ID ASC
             OFFSET @OFFSET ROWS
             FETCH NEXT @PAGESIZE ROWS ONLY
             """;
