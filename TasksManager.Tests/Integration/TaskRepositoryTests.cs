@@ -167,7 +167,6 @@ public class TaskRepositoryTests
                 Name = identifier,
                 PageNumber = 1,
                 PageSize = 2,
-                SortBy = "Name",
                 Descending = false
             };
 
@@ -711,7 +710,7 @@ public class TaskRepositoryTests
 
         var repository = new TaskRepository(connection);
         var identifier = Guid.NewGuid().ToString("N");
-        
+
         var tasks = new List<TaskModel>
         {
             new()
@@ -776,7 +775,7 @@ public class TaskRepositoryTests
             var actualStatuses = result.Items
                 .Select(task => task.Status)
                 .ToArray();
-            
+
             Assert.Equal(expectedStatuses, actualStatuses);
         }
         finally
@@ -794,7 +793,7 @@ public class TaskRepositoryTests
 
         var repository = new TaskRepository(connection);
         var identifier = Guid.NewGuid().ToString("N");
-        
+
         var tasks = new List<TaskModel>
         {
             new()
@@ -859,7 +858,7 @@ public class TaskRepositoryTests
             var actualStatuses = result.Items
                 .Select(task => task.Status)
                 .ToArray();
-            
+
             Assert.Equal(expectedStatuses, actualStatuses);
         }
         finally
@@ -935,7 +934,7 @@ public class TaskRepositoryTests
             var actualLimitDates = result.Items
                 .Select(task => task.LimitDate)
                 .ToArray();
-            
+
             Assert.Equal(expectedLimitDates, actualLimitDates);
         }
         finally
@@ -1011,8 +1010,150 @@ public class TaskRepositoryTests
             var actualLimitDates = result.Items
                 .Select(task => task.LimitDate)
                 .ToArray();
-            
+
             Assert.Equal(expectedLimitDates, actualLimitDates);
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldUseIdAsSecondarySortCriteria()
+    {
+        // Arrange 
+        using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000003"),
+                Name = "Task C",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            },
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+                Name = "Task A",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            },
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+                Name = "Task B",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            }   
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Priority = PriorityEnum.High,
+                SortBy = "Priority",
+                Descending = false,
+                PageNumber = 1,
+                PageSize = 10
+            };
+
+            // Act
+
+            var result = await repository.GetTasksAsync(filter);
+
+            // Assert
+            var expectedIds = tasks
+                .Select(t => t.Id)
+                .OrderBy(id => id)
+                .ToList();
+
+            Assert.Equal(expectedIds, result.Items.Select(t => t.Id));
+        }
+        finally
+        {
+            foreach (var task in tasks)
+                await repository.DeleteTaskAsync(task.Id);
+        }
+    }
+
+    [Fact]
+    public async Task GetTasksAsync_ShouldMaintainStableSortingAcrossPages()
+    {
+        // Arrange
+        using var connection = TestDataBase.CreateConnection();
+        await connection.OpenAsync();
+
+        var repository = new TaskRepository(connection);
+
+        var tasks = new List<TaskModel>
+        {
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000003"),
+                Name = "Task C",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            },
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000001"),
+                Name = "Task A",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            },
+            new()
+            {
+                Id = Guid.Parse("00000000-0000-0000-0000-000000000002"),
+                Name = "Task B",
+                Priority = PriorityEnum.High,
+                Status = StatusEnum.Waiting,
+                LimitDate = new DateTime(2027, 1, 10)
+            }
+        };
+
+        try
+        {
+            foreach (var task in tasks)
+                await repository.CreateTaskAsync(task);
+
+            var filter = new TaskFilterModel
+            {
+                Priority = PriorityEnum.High,
+                SortBy = "Priority",
+                Descending = false,
+                PageNumber = 1,
+                PageSize = 2
+            };
+
+            //Act
+            var firstPage = await repository.GetTasksAsync(filter);
+
+            filter.PageNumber = 2;
+
+            var secondPage = await repository.GetTasksAsync(filter);
+
+            // Assert
+            Assert.Equal(new[] { tasks[1].Id, tasks[2].Id }, firstPage.Items.Select(t => t.Id));
+            Assert.Equal(new[] { tasks[0].Id }, secondPage.Items.Select(t => t.Id));
+
+            Assert.Equal(3, firstPage.TotalItems);
+            Assert.Equal(3, secondPage.TotalItems);
         }
         finally
         {
