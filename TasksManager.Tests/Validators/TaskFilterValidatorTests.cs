@@ -157,4 +157,22 @@ public class TaskFilterValidatorTests
         result.ShouldHaveValidationErrorFor(x => x.SortBy)
             .WithErrorMessage("Invalid sort column.");
     }
+
+    [Fact]
+    public void Validate_SortByOmitted_ShouldUsePriorityAsDefault()
+    {
+        // Arrange
+        var request = new TaskFilterRequest
+        {
+            PageNumber = 1,
+            PageSize = 10
+        };
+
+        // Act
+        var result = _validator.TestValidate(request);
+
+        // Assert
+        Assert.Equal("Priority", request.SortBy);
+        result.ShouldNotHaveValidationErrorFor(x => x.SortBy);
+    }
 }
