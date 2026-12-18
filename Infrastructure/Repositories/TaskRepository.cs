@@ -58,7 +58,8 @@ public class TaskRepository : ITaskRepository
             "Priority" => "CASE PRIORITY WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 END",
             "Status" => "CASE STATUS WHEN 'PastDue' THEN 1  WHEN 'Waiting' THEN 2 WHEN 'InProgress' THEN 3 WHEN 'Completed' THEN 4 END",
             "LimitDate" => "LIMITDATE",
-            _ => "NAME"
+            "Name" => "NAME",
+            _ => "CASE PRIORITY WHEN 'High' THEN 1 WHEN 'Medium' THEN 2 WHEN 'Low' THEN 3 END"
         };
 
         var where = new StringBuilder();

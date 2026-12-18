@@ -10,6 +10,6 @@ public class TaskFilterRequest
     public PriorityEnum? Priority { get; set; }
     public StatusEnum? Status { get; set; }
     public DateTime? LimitDate { get; set; }
-    public string SortBy { get; set; } = "Name";
+    public string SortBy { get; set; } = "Priority";
     public bool Descending { get; set; }
 }
